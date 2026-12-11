@@ -35,25 +35,44 @@
 <script>
   var SEMERU = 'https://script.google.com/a/macros/itesa.ac.id/s/AKfycbzrKScCvS3ly_jkk0pqT9BJFKVeZj_ShFDAPeBsBPASndstIX2LgJIZ6ixcAMeGnuSB/exec';
   var f = document.getElementById('app');
+  var muat = document.getElementById('muat');
   function halamanDiAlamat() { return decodeURIComponent(location.hash.replace('#', '')); }
-  // Halaman terakhir (#namaHalaman) ikut dibawa ke SeMeru, agar Reload membuka halaman yang sama
-  var h = halamanDiAlamat();
-  var url = SEMERU + '?wrap=1' + (h ? '#' + encodeURIComponent(h) : '');
-  document.getElementById('langsung').href = SEMERU + (h ? '#' + encodeURIComponent(h) : '');
+  function modeDari(h) { return h === 'dosen' ? 'dosen' : 'utama'; }
+  // Satu alamat untuk semua: #dosen = halaman dosen (tanpa login), selain itu = SeMeru (Kaprodi/BAAK)
+  function alamatSemeru(h, bungkus) {
+    var q = bungkus ? 'wrap=1' : '';
+    if (h === 'dosen') return SEMERU + '?ruang=1' + (q ? '&' + q : '');
+    return SEMERU + (q ? '?' + q : '') + (h ? '#' + encodeURIComponent(h) : '');
+  }
+  var modeSaatIni = modeDari(halamanDiAlamat());
+  function bukaSemeru(h) {
+    modeSaatIni = modeDari(h);
+    document.getElementById('langsung').href = alamatSemeru(h, false);
+    muat.className = '';
+    f.src = alamatSemeru(h, true);
+  }
 
-  // SeMeru memberi tahu halaman yang sedang dibuka: dicatat di alamat browser (Back/Forward)
   window.addEventListener('message', function (ev) {
     var asal = String(ev.origin || '');
     if (!/(\.googleusercontent\.com|script\.google\.com)$/.test(asal)) return;
-    var d = ev.data;
-    if (!d || typeof d.semeruHalaman !== 'string') return;
+    var d = ev.data || {};
+    // Pindah antara halaman dosen dan halaman login Kaprodi/BAAK
+    if (d.semeruMode === 'dosen' || d.semeruMode === 'utama') {
+      var tujuan = d.semeruMode === 'dosen' ? '#dosen' : location.pathname;
+      history.pushState(null, '', tujuan);
+      bukaSemeru(d.semeruMode === 'dosen' ? 'dosen' : '');
+      return;
+    }
+    // SeMeru memberi tahu halaman yang sedang dibuka: dicatat di alamat browser (Reload, Back, Forward)
+    if (typeof d.semeruHalaman !== 'string') return;
+    modeSaatIni = modeDari(d.semeruHalaman);
     var baru = '#' + encodeURIComponent(d.semeruHalaman);
     if (location.hash === baru) return;
     if (d.ganti || !location.hash) history.replaceState(null, '', baru);
     else history.pushState(null, '', baru);
   });
 
-  // Tombol Back/Forward: minta SeMeru membuka halaman sesuai alamat
+  // Tombol Back/Forward
   function kirimKeSemua(w, pesan, dalam) {
     try { w.postMessage(pesan, '*'); } catch (e) { }
     if (dalam > 4) return;
@@ -61,14 +80,15 @@
   }
   window.addEventListener('popstate', function () {
     var p = halamanDiAlamat();
-    if (p) kirimKeSemua(f.contentWindow, { semeruBuka: p }, 0);
+    if (modeDari(p) !== modeSaatIni) { bukaSemeru(p); return; }
+    if (p && p !== 'dosen') kirimKeSemua(f.contentWindow, { semeruBuka: p }, 0);
   });
 
   f.addEventListener('load', function () {
-    setTimeout(function () { document.getElementById('muat').className = 'hilang'; }, 600);
+    setTimeout(function () { muat.className = 'hilang'; }, 600);
   });
   setTimeout(function () { document.getElementById('cadangan').style.display = 'block'; }, 12000);
-  f.src = url;
+  bukaSemeru(halamanDiAlamat());
 </script>
 </body>
 </html>
