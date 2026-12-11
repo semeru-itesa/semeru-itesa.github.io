@@ -45,11 +45,15 @@
     return SEMERU + (q ? '?' + q : '') + (h ? '#' + encodeURIComponent(h) : '');
   }
   var modeSaatIni = modeDari(halamanDiAlamat());
+  var sudahDimuat = false;
   function bukaSemeru(h) {
     modeSaatIni = modeDari(h);
     document.getElementById('langsung').href = alamatSemeru(h, false);
     muat.className = '';
-    f.src = alamatSemeru(h, true);
+    var u = alamatSemeru(h, true);
+    // Ganti isi bingkai tanpa menambah riwayat browser (satu kali Back = satu langkah)
+    if (sudahDimuat) { try { f.contentWindow.location.replace(u); return; } catch (e) { } }
+    f.src = u;
   }
 
   window.addEventListener('message', function (ev) {
@@ -85,6 +89,7 @@
   });
 
   f.addEventListener('load', function () {
+    sudahDimuat = true;
     setTimeout(function () { muat.className = 'hilang'; }, 600);
   });
   setTimeout(function () { document.getElementById('cadangan').style.display = 'block'; }, 12000);
