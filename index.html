@@ -34,9 +34,36 @@
 <iframe id="app" title="SeMeru" allow="clipboard-write"></iframe>
 <script>
   var SEMERU = 'https://script.google.com/a/macros/itesa.ac.id/s/AKfycbzrKScCvS3ly_jkk0pqT9BJFKVeZj_ShFDAPeBsBPASndstIX2LgJIZ6ixcAMeGnuSB/exec';
-  var url = SEMERU + '';
   var f = document.getElementById('app');
-  document.getElementById('langsung').href = url;
+  function halamanDiAlamat() { return decodeURIComponent(location.hash.replace('#', '')); }
+  // Halaman terakhir (#namaHalaman) ikut dibawa ke SeMeru, agar Reload membuka halaman yang sama
+  var h = halamanDiAlamat();
+  var url = SEMERU + '?wrap=1' + (h ? '#' + encodeURIComponent(h) : '');
+  document.getElementById('langsung').href = SEMERU + (h ? '#' + encodeURIComponent(h) : '');
+
+  // SeMeru memberi tahu halaman yang sedang dibuka: dicatat di alamat browser (Back/Forward)
+  window.addEventListener('message', function (ev) {
+    var asal = String(ev.origin || '');
+    if (!/(\.googleusercontent\.com|script\.google\.com)$/.test(asal)) return;
+    var d = ev.data;
+    if (!d || typeof d.semeruHalaman !== 'string') return;
+    var baru = '#' + encodeURIComponent(d.semeruHalaman);
+    if (location.hash === baru) return;
+    if (d.ganti || !location.hash) history.replaceState(null, '', baru);
+    else history.pushState(null, '', baru);
+  });
+
+  // Tombol Back/Forward: minta SeMeru membuka halaman sesuai alamat
+  function kirimKeSemua(w, pesan, dalam) {
+    try { w.postMessage(pesan, '*'); } catch (e) { }
+    if (dalam > 4) return;
+    try { for (var i = 0; i < w.frames.length; i++) kirimKeSemua(w.frames[i], pesan, dalam + 1); } catch (e) { }
+  }
+  window.addEventListener('popstate', function () {
+    var p = halamanDiAlamat();
+    if (p) kirimKeSemua(f.contentWindow, { semeruBuka: p }, 0);
+  });
+
   f.addEventListener('load', function () {
     setTimeout(function () { document.getElementById('muat').className = 'hilang'; }, 600);
   });
